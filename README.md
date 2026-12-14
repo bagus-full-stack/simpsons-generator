@@ -2,7 +2,7 @@
 
 ![Project Status](https://img.shields.io/badge/Status-Completed-success) ![Stack](https://img.shields.io/badge/Stack-FullStack-blue) ![AI Model](https://img.shields.io/badge/AI-Stable%20Diffusion-orange) ![License](https://img.shields.io/badge/License-MIT-green)
 
-Une application Full-Stack complète permettant de générer des images dans le style des **Simpsons** en utilisant l'intelligence artificielle générative.
+Une application Full-Stack complète permettant de générer des images dans le style des **Simpsons**, de **South Park** ou de **Naruto** en utilisant l'intelligence artificielle générative. Le style se choisit en premier ; l'interface prend la couleur, la police et le fond de l'anime choisi.
 
 Le projet combine un **Backend Python (FastAPI)** puissant utilisant Stable Diffusion 1.5 (LoRA, LCM, ControlNet, Inpainting) et un **Frontend moderne (Next.js)** offrant une expérience utilisateur fluide avec galerie, caméra et éditeur graphique.
 
@@ -34,6 +34,7 @@ Le projet combine un **Backend Python (FastAPI)** puissant utilisant Stable Diff
 * **Modèles :**
     * Stable Diffusion 1.5 (`stable-diffusion-v1-5/stable-diffusion-v1-5`, 512x512, comme `simpsonGenerator_FIXED.ipynb`).
     * LoRA personnalisé (Style Simpsons, entraîné avec `simpsonGenerator_FIXED.ipynb` sur base SD1.5, appliqué à 0.4).
+    * Deux LoRA supplémentaires, `southpark_lora.safetensors` et `naruto_lora.safetensors` (SD1.5, rang 32, 3000 steps, entraînés avec `training/train_simpsons_lora.py` sur Kaggle ; Naruto : `lambda/naruto-blip-captions`). Les trois sont chargés au démarrage comme adaptateurs `simpsons`, `southpark` et `naruto` ; seul celui du `style` demandé a un poids (`LORA_SCALE`), les autres sont à 0.
     * Mode texte : prompt, negative prompt, 30 steps et guidance 7.5 du notebook `simpsonGenerator_FIXED.ipynb`, avec trois améliorations de qualité : scheduler `DPMSolverMultistep` + sigmas Karras, VAE `stabilityai/sd-vae-ft-mse`, et « hires fix » (upscale x1.5 puis img2img à 0.4, réglable via `HIRES_FIX`, `HIRES_SCALE`, `HIRES_STRENGTH` ; désactivé en turbo).
     * LCM-LoRA SD1.5 (Accélération Latent Consistency).
     * ControlNet Canny SD1.5 (Détection de contours).
@@ -127,6 +128,7 @@ Redis et Postgres ne publient aucun port vers l'hôte (RQ désérialise du pickl
 **Comportement de l'API**
 - Limites : `steps` de 1 à 75, description de 300 caractères, image de 8 Mo (erreur 422 ou 413 sinon). Un fichier qui n'est pas une image est refusé en 422 ; son nom est ignoré.
 - `GET /jobs` ne renvoie que les jobs terminés créés avec le même en-tête `X-Client-Id` (identifiant généré par le navigateur) ; sans cet en-tête, la liste est vide. `GET /jobs/{id}` reste accessible à qui connaît l'id.
+- Champ `style` (`simpsons` par défaut, `southpark` ou `naruto`) sur les 4 endpoints de création ; il est stocké dans le job et renvoyé par `GET /jobs`. Un style dont le LoRA n'est pas chargé fait échouer le job. `LORA_SCALE` (0.4) a été mesuré pour le seul LoRA Simpsons : le rendu South Park et surtout Naruto est plus faible, à régler avec `scripts.sweep_lora_scale`.
 - Un prompt interdit (`MODERATION_BLOCKLIST`) est refusé tout de suite en 400, sans passer par la file.
 - Avec `API_KEYS` défini, tous les endpoints `/jobs/*` (POST et GET) exigent l'en-tête `X-API-Key`.
 - File pleine : au-delà de 8 jobs en attente ou en cours, un nouveau POST reçoit 503 « Serveur occupé » (`MAX_PENDING_JOBS` dans `app/routes/jobs.py`).
@@ -155,7 +157,7 @@ SKIP_MODEL_LOAD=1 pytest
 
 ### 3. Déploiement Coolify (VPS CPU, sans GPU)
 
-`docker-compose.coolify.yml` construit `docker/Dockerfile.cpu` (API seule, file inline, SQLite). Dans Coolify : build pack *Docker Compose*, domaine sur le service `api` (port 8000), et les variables obligatoires `API_KEYS`, `CORS_ALLOW_ORIGINS` (URL du front) et `PUBLIC_BASE_URL` (URL publique de l'API). Les volumes nommés `generated` (images), `db_data` (SQLite) et `hf_cache` (modèles) survivent aux redéploiements.
+`docker-compose.coolify.yml` construit `docker/Dockerfile.cpu` (API seule, file inline, SQLite). Dans Coolify : build pack *Docker Compose*, domaine sur le service `api` (port 8000), et les variables obligatoires `API_KEYS`, `CORS_ALLOW_ORIGINS` (URL du front) et `PUBLIC_BASE_URL` (URL publique de l'API). Les volumes nommés `generated` (images), `db_data` (SQLite) et `hf_cache` (modèles) survivent aux redéploiements. Les poids LoRA sont copiés dans l'image (`.dockerignore` ne garde que `sd15_lora`, `southpark_lora` et `naruto_lora`) : un bind mount relatif arrivait vide sur le VPS. Les `.safetensors` passent par Git LFS ; le build échoue si l'un d'eux fait moins de 100 Ko (pointeur LFS non résolu).
 
 Sur CPU : `HIRES_FIX=false` par défaut, une génération en mode Turbo dure ≈ 1 min 30 et ≈ 7 min en mode normal. Un push sur `master` redéploie l'app via un webhook GitHub ; le redéploiement recharge les modèles (2 à 3 min) et interrompt une génération en cours.
 
@@ -178,7 +180,7 @@ Le frontend ne tourne plus dans Docker : `docker compose` ne lance que l'API (et
 
 # Guide d'Utilisation
 
-L'interface est divisée en **4 onglets intuitifs** :
+Choisis d'abord ton univers (**Simpsons**, **South Park** ou **Naruto**) : la page change de couleur, de police et de fond, et les idées rapides suivent. L'interface est ensuite divisée en **4 onglets intuitifs** :
 
 * **Texte (Bleu) :** Entrez un prompt (ex: "Elon Musk"). Utilisez les suggestions pour aller plus vite.
 * **Img2Img (Violet) :** Uploadez une image ou utilisez la Caméra. Réglez la **Ressemblance** (0.75 est un bon équilibre).
@@ -221,7 +223,7 @@ L'interface est divisée en **4 onglets intuitifs** :
 │   ├── simpsonGenerator*.ipynb  # Notebooks d'origine, conservés pour référence
 │   └── prompts.md               # Bibliothèque de prompts d'entraînement
 │
-├── simpsons_lora_results/       # Poids LoRA entraînés, lus par app/pipelines.py
+├── simpsons_lora_results/       # Poids LoRA (Simpsons, South Park, Naruto), lus par app/pipelines.py
 └── generated_simpsons/          # Stockage local des images (backend "local")
 ```
 
@@ -264,6 +266,8 @@ Dans un notebook Kaggle (Accelerator : **GPU T4 x2**, Internet activé) :
 Utiliser le nouveau LoRA : récupérer `pytorch_lora_weights.safetensors` depuis `/kaggle/working/simpsons_lora_results/`,
 le copier dans `simpsons_lora_results/` sous un autre nom (ex. `sd15_lora_r32.safetensors`, pour ne pas écraser l'ancien)
 et mettre `LORA_FILE=sd15_lora_r32.safetensors` dans `.env`. Un LoRA plus fort peut demander un `LORA_SCALE` plus bas que 1.0.
+
+**Autres animés :** même script, seul le dataset change (`--dataset-id`, colonne de légendes selon le dataset : `text` pour `lambda/naruto-blip-captions`). Copier le résultat sous `southpark_lora.safetensors` ou `naruto_lora.safetensors` ; les noms se règlent avec `SOUTHPARK_LORA_FILE` et `NARUTO_LORA_FILE`.
 
 **Variante SDXL** (`--model-family sdxl` : 1024 px, batch 1, nettement plus lent). Le LoRA SD1.5 est incompatible avec SDXL,
 et le code SDXL de l'API est dans l'historique git (`git show f653fa4^:app/pipelines.py`). Il faudrait alors
