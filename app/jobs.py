@@ -32,9 +32,11 @@ def create_job(
     input_image_key: str | None = None,
     mask_image_key: str | None = None,
     client_id: str | None = None,
+    style: str = "simpsons",
 ) -> Job:
     job = Job(
         client_id=client_id,
+        style=style,
         mode=mode,
         prompt=prompt,
         steps=steps,
@@ -78,6 +80,7 @@ def execute_job(job_id: str) -> None:
                 input_image_bytes=input_bytes,
                 mask_image_bytes=mask_bytes,
                 strength=job.strength,
+                style=job.style,
             )
 
             check_image(image)

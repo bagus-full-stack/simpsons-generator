@@ -22,8 +22,15 @@ NEGATIVE_PROMPT = (
 )
 
 
-def build_prompt(character_or_prompt: str) -> str:
-    return f"{character_or_prompt} as a simpson character, yellow skin, cartoon style, high quality, detailed"
+STYLE_PROMPTS = {
+    "simpsons": "as a simpson character, yellow skin, cartoon style",
+    "southpark": "as a South Park character, cut-out paper cartoon style",
+    "naruto": "as a Naruto anime character, anime style",
+}
+
+
+def build_prompt(character_or_prompt: str, style: str = "simpsons") -> str:
+    return f"{character_or_prompt} {STYLE_PROMPTS[style]}, high quality, detailed"
 
 
 def process_image_bytes(data: bytes) -> Image.Image:
@@ -85,12 +92,18 @@ def generate_image(
     input_image_bytes: bytes | None = None,
     mask_image_bytes: bytes | None = None,
     strength: float = 0.8,
+    style: str = "simpsons",
 ) -> Image.Image:
+    # Le style Simpsons reste toléré sans LoRA (dev) ; un autre style sans LoRA donnerait une image au mauvais style.
+    if style != "simpsons" and style not in LOADED_ADAPTERS:
+        raise ValueError(f"LoRA du style {style!r} non chargé.")
     pipe = get_pipeline(mode)
-    full_prompt = build_prompt(prompt)
+    full_prompt = build_prompt(prompt, style)
 
     adapters = LOADED_ADAPTERS
-    weight_by_adapter = {"simpson": get_settings().lora_scale, "lcm": 1.0 if turbo else 0.0}
+    # Un seul style actif à la fois : les autres LoRA restent chargés mais à poids nul.
+    weight_by_adapter = {a: get_settings().lora_scale if a == style else 0.0 for a in adapters}
+    weight_by_adapter["lcm"] = 1.0 if turbo else 0.0
     if adapters:
         pipe.set_adapters(adapters, adapter_weights=[weight_by_adapter[a] for a in adapters])
 

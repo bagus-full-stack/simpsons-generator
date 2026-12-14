@@ -21,7 +21,7 @@ from ..metrics import jobs_total
 from ..models_db import Job, JobStatus
 from ..moderation import ModerationError, check_prompt
 from ..queue_backend import get_executor
-from ..schemas import JobOut, TextGenerationRequest
+from ..schemas import JobOut, Style, TextGenerationRequest
 from ..security import limiter, require_api_key
 from ..storage import get_storage
 
@@ -95,6 +95,7 @@ async def submit_text_job(
         steps=payload.steps,
         turbo=payload.turbo_mode,
         client_id=client_id,
+        style=payload.style,
     )
     return await _dispatch(db, job)
 
@@ -107,6 +108,7 @@ async def submit_img2img_job(
     steps: int = Form(30, ge=1, le=75),
     strength: float = Form(0.75, ge=0, le=1),
     turbo_mode: bool = Form(True),
+    style: Style = Form("simpsons"),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     client_id: str | None = Depends(get_client_id),
@@ -123,6 +125,7 @@ async def submit_img2img_job(
         strength=strength,
         input_image_key=input_key,
         client_id=client_id,
+        style=style,
     )
     return await _dispatch(db, job)
 
@@ -134,6 +137,7 @@ async def submit_pose_job(
     prompt: str = Form(..., min_length=1, max_length=300),
     steps: int = Form(30, ge=1, le=75),
     turbo_mode: bool = Form(True),
+    style: Style = Form("simpsons"),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     client_id: str | None = Depends(get_client_id),
@@ -142,7 +146,14 @@ async def submit_pose_job(
     storage = get_storage()
     input_key = _store(storage, await _read_image(file))
     job = create_job(
-        db, mode="pose", prompt=prompt, steps=steps, turbo=turbo_mode, input_image_key=input_key, client_id=client_id
+        db,
+        mode="pose",
+        prompt=prompt,
+        steps=steps,
+        turbo=turbo_mode,
+        input_image_key=input_key,
+        client_id=client_id,
+        style=style,
     )
     return await _dispatch(db, job)
 
@@ -154,6 +165,7 @@ async def submit_inpaint_job(
     prompt: str = Form(..., min_length=1, max_length=300),
     steps: int = Form(30, ge=1, le=75),
     turbo_mode: bool = Form(True),
+    style: Style = Form("simpsons"),
     image_file: UploadFile = File(...),
     mask_file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -175,6 +187,7 @@ async def submit_inpaint_job(
         input_image_key=input_key,
         mask_image_key=mask_key,
         client_id=client_id,
+        style=style,
     )
     return await _dispatch(db, job)
 

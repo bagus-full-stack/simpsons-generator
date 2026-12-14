@@ -39,9 +39,13 @@ class Settings(BaseSettings):
     image_height: int = 512
     lora_dir: Path = BASE_DIR / "simpsons_lora_results"
     lora_file: str = "sd15_lora.safetensors"
+    # Autres styles (champ `style` des requêtes), entraînés avec les mêmes réglages que le LoRA Simpsons.
+    southpark_lora_file: str = "southpark_lora.safetensors"
+    naruto_lora_file: str = "naruto_lora.safetensors"
     # Force du LoRA Simpsons (rang 32). Au-dessus de 0.6 il écrase le prompt (Batman devient un visage de
     # Marge) ; en dessous de 0.3 le style dérive vers un dessin vectoriel générique. 0.4 : style fidèle
     # à la série. Mesuré avec scripts/sweep_lora_scale.py ; à refaire pour un nouveau LoRA.
+    # shortcut: la même force sert aux trois styles, South Park et Naruto n'ont pas été mesurés ; refaire le sweep.
     lora_scale: float = 0.4
     # "Hires fix" (mode texte, hors turbo) : upscale puis 2e passe img2img légère.
     hires_fix: bool = True

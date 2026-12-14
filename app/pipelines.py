@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 ML_MODELS: dict = {}
 
 # Adaptateurs LoRA effectivement chargés sur text_pipe (et donc partagés par les
-# autres pipelines, qui réutilisent les mêmes composants) — "simpson" peut être
+# autres pipelines, qui réutilisent les mêmes composants) — un style ("simpsons", "southpark", "naruto") peut être
 # absent si les poids sont introuvables ou incompatibles (ex: LoRA entraîné sur une autre
 # famille de modèles que la base chargée).
 LOADED_ADAPTERS: list[str] = []
@@ -83,26 +83,31 @@ def load_pipelines() -> None:
     text_pipe.enable_vae_slicing()
 
     LOADED_ADAPTERS.clear()
-    lora_weights = settings.lora_dir / settings.lora_file
-    if not lora_weights.exists():
-        log.warning("Poids LoRA introuvables (%s) : le style Simpsons ne sera pas appliqué.", lora_weights)
-    elif not _lora_matches_unet(lora_weights, text_pipe.unet.config.cross_attention_dim):
-        # load_lora_weights() utilise load_state_dict(strict=False, assign=True), qui assigne
-        # les tenseurs du checkpoint par référence AVANT de lever l'erreur de shape mismatch —
-        # un LoRA incompatible (ex: entraîné sur SDXL) laisse donc l'UNet partagé (utilisé
-        # par tous les pipelines via text_pipe.components) avec des tenseurs meta (vides), qui
-        # plantent au .to(device) suivant. Un check de shape en amont évite d'y toucher.
-        log.warning(
-            "LoRA Simpsons (%s) incompatible avec %s (autre base, ou format de LoRA inconnu ?) — "
-            "chargement ignoré, le style Simpsons ne sera pas appliqué.",
-            lora_weights,
-            settings.base_model_id,
-        )
-    else:
-        text_pipe.load_lora_weights(
-            str(settings.lora_dir), weight_name=settings.lora_file, adapter_name="simpson"
-        )
-        LOADED_ADAPTERS.append("simpson")
+    style_files = {
+        "simpsons": settings.lora_file,
+        "southpark": settings.southpark_lora_file,
+        "naruto": settings.naruto_lora_file,
+    }
+    for style, lora_file in style_files.items():
+        lora_weights = settings.lora_dir / lora_file
+        if not lora_weights.exists():
+            log.warning("Poids LoRA introuvables (%s) : le style %s ne sera pas appliqué.", lora_weights, style)
+        elif not _lora_matches_unet(lora_weights, text_pipe.unet.config.cross_attention_dim):
+            # load_lora_weights() utilise load_state_dict(strict=False, assign=True), qui assigne
+            # les tenseurs du checkpoint par référence AVANT de lever l'erreur de shape mismatch —
+            # un LoRA incompatible (ex: entraîné sur SDXL) laisse donc l'UNet partagé (utilisé
+            # par tous les pipelines via text_pipe.components) avec des tenseurs meta (vides), qui
+            # plantent au .to(device) suivant. Un check de shape en amont évite d'y toucher.
+            log.warning(
+                "LoRA %s (%s) incompatible avec %s (autre base, ou format de LoRA inconnu ?) — "
+                "chargement ignoré, le style ne sera pas appliqué.",
+                style,
+                lora_weights,
+                settings.base_model_id,
+            )
+        else:
+            text_pipe.load_lora_weights(str(settings.lora_dir), weight_name=lora_file, adapter_name=style)
+            LOADED_ADAPTERS.append(style)
 
     text_pipe.load_lora_weights(settings.lcm_lora_id, adapter_name="lcm")
     LOADED_ADAPTERS.append("lcm")

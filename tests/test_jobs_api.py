@@ -44,6 +44,20 @@ def test_submit_text_job_rejects_empty_prompt():
         assert response.status_code == 422
 
 
+def test_text_job_style_defaults_to_simpsons_and_is_stored():
+    with TestClient(app) as client:
+        default = client.post("/jobs/text", json={"character_name": "Homer"}).json()
+        naruto = client.post("/jobs/text", json={"character_name": "Homer", "style": "naruto"}).json()
+        assert default["style"] == "simpsons"
+        assert naruto["style"] == "naruto"
+
+
+def test_text_job_rejects_unknown_style():
+    with TestClient(app) as client:
+        response = client.post("/jobs/text", json={"character_name": "Homer", "style": "pokemon"})
+        assert response.status_code == 422
+
+
 def test_get_unknown_job_returns_404():
     with TestClient(app) as client:
         response = client.get("/jobs/does-not-exist")

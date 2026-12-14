@@ -34,6 +34,7 @@ class Job(Base):
     steps: Mapped[int] = mapped_column(Integer, default=30)
     turbo: Mapped[bool] = mapped_column(Boolean, default=False)
     strength: Mapped[float] = mapped_column(Float, default=0.8)
+    style: Mapped[str] = mapped_column(String(16), default="simpsons")
 
     # Clés de stockage (backend local ou S3) des entrées, pas exposées à l'API.
     input_image_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
