@@ -21,7 +21,6 @@ services:
     expose:
       - "8000"
     volumes:
-      - ./simpsons_lora_results:/srv/simpsons_lora_results:ro
       - generated:/srv/generated_simpsons
       - db_data:/srv/data
       - hf_cache:/srv/hf_cache

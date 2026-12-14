@@ -13,7 +13,11 @@ generated_simpsons
 .env
 .env.local
 lora_sweep*
-simpsons_lora_results
+# Seuls les LoRA servis par l'API entrent dans l'image (pas les autres poids, ni les logs d'entraînement).
+simpsons_lora_results/*
+!simpsons_lora_results/sd15_lora.safetensors
+!simpsons_lora_results/southpark_lora.safetensors
+!simpsons_lora_results/naruto_lora.safetensors
 scripts
 testAPI.http
 .serena

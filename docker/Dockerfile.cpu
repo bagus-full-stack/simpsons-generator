@@ -18,6 +18,12 @@ COPY requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements.txt
 
+# LoRA dans l'image : le bind mount relatif de Coolify arrivait vide sur le VPS. Avant app/ : ils changent rarement (cache).
+COPY simpsons_lora_results ./simpsons_lora_results
+# Un clone sans Git LFS laisse des pointeurs de ~130 octets : on échoue au build plutôt qu'au chargement du modèle.
+RUN test -z "$(find simpsons_lora_results -name '*.safetensors' -size -100k)" \
+    || { echo "LoRA invalides (pointeurs Git LFS ? git lfs pull manquant au clone)" >&2; exit 1; }
+
 COPY app ./app
 
 # Utilisateur non-root. Les dossiers montés en volume sont créés ici pour que les volumes
