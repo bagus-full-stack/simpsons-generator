@@ -15,8 +15,11 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
 
 COPY requirements.txt .
+# Sans redis/rq/boto3/psycopg2 : file inline, stockage local et SQLite ici (importés seulement pour rq, S3 ou Postgres).
+# shortcut: STORAGE_BACKEND=s3, QUEUE_BACKEND=rq ou Postgres exigeraient de retirer ce grep.
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install -r requirements.txt
+    grep -vE '^(redis|rq|boto3|psycopg2-binary)==' requirements.txt > requirements.cpu.txt \
+    && pip install -r requirements.cpu.txt
 
 # LoRA dans l'image : le bind mount relatif de Coolify arrivait vide sur le VPS. Avant app/ : ils changent rarement (cache).
 COPY simpsons_lora_results ./simpsons_lora_results
